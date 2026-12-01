@@ -18,7 +18,8 @@ import my_requests  # noqa: E402
 import request_page  # noqa: E402
 
 ROOT = Path.home() / "delivery_manager_work"
-HEALTH_URL = "http://localhost:8500/health/"
+# العنوان الرقمي لا localhost: ويندوز يجرّب IPv6 أولًا فيضيع من 0.2 إلى ثانيتين في كل طلب قبل أن يعود إلى IPv4
+HEALTH_URL = "http://127.0.0.1:8500/health/"
 CARD_ID = re.compile(r"W-[0-9]{8}-[0-9]{3}")
 RETRY_LINE = re.compile(r"^إعادة لـ: (\S+)", re.M)
 PR_URL = ah.PR_URL
@@ -69,7 +70,7 @@ def waiting(path=None, served=None):
         info = c["info"] or {}
         url = info.get("url", "")
         slot = re.match(r"http://localhost:(86[0-9]{2})/", url)
-        now_served = served_commit("http://localhost:%s/health/" % slot[1]) if slot else served
+        now_served = served_commit("http://127.0.0.1:%s/health/" % slot[1]) if slot else served
         ready = c["seen"] == head and bool(now_served) and head.startswith(now_served)
         pr = (c["resume"] or {}).get("pr")
         out.append(dict(card_id=cid, title=ah.title_of(events), head=head[:8], ready=ready, pr=pr,

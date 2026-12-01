@@ -54,7 +54,7 @@ class Desk(unittest.TestCase):
         pd.served_commit = lambda url: seen.append(url) or "abcdef1"
         self.addCleanup(setattr, pd, "served_commit", real)
         self.assertTrue(pd.waiting(path, "9999999")[0]["ready"])
-        self.assertEqual(seen, ["http://localhost:8601/health/"])
+        self.assertEqual(seen, ["http://127.0.0.1:8601/health/"])
 
     def test_not_listed_after_approval_or_for_direct_cards_or_closed(self):
         self.assertEqual(self.cards(approved=True), [])

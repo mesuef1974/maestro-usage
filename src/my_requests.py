@@ -44,9 +44,19 @@ def short_report(text, fails=(), limit=300):
     return text[:limit]
 
 
+_CARDS = {}  # آخر تحليل للدفتر بمفتاح (المسار، الحجم، وقت التعديل): الدفتر 8 ميغابايت وكان يُحلَّل عند كل طلب
+
+
 def _cards(path=None):
-    """بطاقات الدفتر بحقولها المجمّعة، والكلفة من ملاحظات المشغّل، وتقرير الإغلاق."""
+    """بطاقات الدفتر بحقولها المجمّعة، والكلفة من ملاحظات المشغّل، وتقرير الإغلاق. النتيجة للقراءة فقط: تُشارَك بين الطلبات."""
     path = Path(path or request_page.LEDGER_EVENTS)
+    try:
+        st = path.stat()
+        key = (str(path), st.st_size, st.st_mtime_ns)
+    except OSError:
+        key = None
+    if key and _CARDS.get("key") == key:
+        return _CARDS["cards"]
     cards = {}
     try:
         with open(path, encoding="utf-8") as fh:
@@ -83,6 +93,8 @@ def _cards(path=None):
     for c in cards.values():
         if "report_raw" in c:
             c["report"] = short_report(c.pop("report_raw"), c.get("fails", ()))
+    if key:
+        _CARDS.update(key=key, cards=cards)
     return cards
 
 
@@ -118,17 +130,18 @@ def status_of(kind, card):
 def list_requests(limit=20, ledger=None):
     """أحدث الطلبات أولًا: الرقم، والعنوان، والوقت، والحال، والبطاقة، والكلفة، وإمكان الإلغاء وإعادة المحاولة."""
     d = request_page.requests_dir()
-    items = []
+    found = []
     for kind, pattern in (("pending", "web-*.md"), ("done", "web-*.done"), ("rejected", "web-*.rejected"), ("cancelled", "cancelled/web-*.md")):
-        for f in d.glob(pattern):
-            if not NAME_RE.match(f.name.split(".")[0]):
-                continue
-            try:
-                fields = parse_request(f.read_text(encoding="utf-8"))
-            except OSError:
-                continue
-            items.append((kind, f, fields))
-    items.sort(key=lambda x: x[1].name.split(".")[0], reverse=True)
+        found.extend((kind, f) for f in d.glob(pattern) if NAME_RE.match(f.name.split(".")[0]))
+    found.sort(key=lambda x: x[1].name.split(".")[0], reverse=True)
+    items = []
+    for kind, f in found:  # الأسماء تُرتَّب أولًا ثم يُقرأ ما يُعرض وحده: كانت الملفات كلها (267) تُقرأ لعرض 20
+        if len(items) >= limit:
+            break
+        try:
+            items.append((kind, f, parse_request(f.read_text(encoding="utf-8"))))
+        except OSError:
+            continue
     cards = _cards(ledger) if any(k == "done" for k, _f, _x in items[:limit]) else {}
     out = []
     for kind, f, fields in items[:limit]:
