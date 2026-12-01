@@ -40,7 +40,7 @@ CSV_RE = re.compile(r"^/(report\d_[a-z_]+\.csv)$")
 
 def live_plan():
     """لقطات الحصة من القاعدة مباشرةً (أرقام فقط)، دون انتظار إعادة بناء الصفحات."""
-    con = usage_db.connect()
+    con = usage_db.connect_reader()  # قراءة فقط: لا تنتظر قفل الدورة
     try:
         return hourly_page.plan_rows(con)
     finally:

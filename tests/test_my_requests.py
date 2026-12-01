@@ -238,3 +238,26 @@ def test_retry_survives_a_failure_report_that_carries_a_long_number(env):
     f = my_requests.retry_fields(name)
     assert "1794548606" not in f["ask"] and "بيئةٌ" in f["ask"]
     assert request_page.submit({k: v for k, v in f.items() if k in request_page.ALLOWED_KEYS})["ok"]
+
+
+def test_ledger_is_parsed_once_until_it_changes(env):
+    """الدفتر 8 ميغابايت وكان يُحلَّل عند كل طلب: التحليل يُعاد حين يتغيّر حجمه أو وقته وحدهما."""
+    _, ledger = env
+    _ledger(ledger, "W-1", "عنوان", "2026-12-01T05:00:00+03:00")
+    first = my_requests._cards()
+    assert my_requests._cards() is first
+    _ledger(ledger, "W-2", "عنوان آخر", "2026-12-01T05:01:00+03:00")
+    again = my_requests._cards()
+    assert again is not first and set(again) == {"W-1", "W-2"}
+
+
+def test_only_the_listed_requests_are_read(env, monkeypatch):
+    """الأسماء تُرتَّب ثم يُقرأ ما يُعرض وحده، والأحدث أولًا كما كان."""
+    reqdir, _ = env
+    for n in range(6):
+        (reqdir / ("web-20261201-05000%d.md" % n)).write_text("العنوان: طلب %d\n" % n, encoding="utf-8")
+    read = []
+    real = my_requests.parse_request
+    monkeypatch.setattr(my_requests, "parse_request", lambda text: read.append(text) or real(text))
+    out = my_requests.list_requests(limit=2)
+    assert [x["name"] for x in out] == ["web-20261201-050005", "web-20261201-050004"] and len(read) == 2

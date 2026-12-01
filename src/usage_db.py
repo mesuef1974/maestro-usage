@@ -46,6 +46,25 @@ def connect(path=None):
     return con
 
 
+def connect_reader(path=None, wait_ms=500):
+    """اتصالُ قراءةٍ لطلبات الخادم: بلا تهيئة المخطط، وبمهلة قفلٍ قصيرة.
+
+    `connect` يكتب بذورَه عند كل اتصال، فطلبُ قراءةٍ يصل والدورةُ تعيد كتابة التجميعات ينتظر قفلَها حتى 30 ثانية
+    (لوحة الأتمتة ردّت بعد 42 ثانية والمعالجُ مشبَع، 2026-12-01). القراءة في WAL لا تنتظر الكاتب، فلا حاجة إلى الكتابة هنا.
+    قاعدةٌ جديدة أو مخططٌ أقدم من الشيفرة يعودان إلى `connect` الكامل."""
+    path = Path(path or DB_PATH)
+    if path.is_file():
+        con = sqlite3.connect(str(path), timeout=wait_ms / 1000)
+        con.execute("PRAGMA busy_timeout=%d" % wait_ms)
+        try:
+            if con.execute("SELECT 1 FROM schema_version WHERE version=?", (SCHEMA_VERSION,)).fetchone():
+                return con
+        except sqlite3.OperationalError:
+            pass
+        con.close()
+    return connect(path)
+
+
 def _migrate_v2(con):
     """الإصدارات 2-4: turn_origin وsid_rank وcc_1h وcc_5m في usage_turns وlast_origin في ingest_state وfable في plan_snapshots (لقواعد أُنشئت قبلها)."""
     for table, col, ctype in (("usage_turns", "turn_origin", "TEXT"), ("ingest_state", "last_origin", "TEXT"),

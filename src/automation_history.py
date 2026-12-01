@@ -5,6 +5,7 @@
 """
 import json
 import re
+import sqlite3
 import statistics
 from datetime import datetime, timezone
 from pathlib import Path
@@ -353,20 +354,29 @@ def card(con, card_id, path=None):
     return c
 
 
-def live(era="all"):
-    """لقطة الخادم: تزامن رخيص إن تغيّر الدفتر ثمّ قراءة."""
-    con = usage_db.connect()
+def _reader():
+    """اتصال قراءة للخادم مع تزامنٍ رخيص إن تغيّر الدفتر. إن كانت الدورة تكتب الآن فالقفلُ لها:
+    يُعرض الفهرس القائم ولا يُنتظر، وهي تزامنه في مرحلتها خلال دقيقة."""
+    con = usage_db.connect_reader()
     try:
         sync(con)
+    except sqlite3.OperationalError:
+        con.rollback()
+    return con
+
+
+def live(era="all"):
+    """لقطة الخادم: تزامن رخيص إن تغيّر الدفتر ثمّ قراءة."""
+    con = _reader()
+    try:
         return overview(con, era)
     finally:
         con.close()
 
 
 def live_card(card_id):
-    con = usage_db.connect()
+    con = _reader()
     try:
-        sync(con)
         return card(con, card_id)
     finally:
         con.close()
