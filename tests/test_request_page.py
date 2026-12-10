@@ -235,6 +235,19 @@ def test_readiness_notes_do_not_block():
     assert request_page.readiness(request_page.validate({**FULL, "ask": "و" * 130})) == []
 
 
+def test_readiness_warns_when_the_menu_file_is_out_of_scope_for_a_page():
+    """ملفّ القائمة في «خارج النطاق» يناقض شرط المشغّل لرابط الصفحة الجديدة (W-20261210-003)؛ ملاحظةٌ لا منع."""
+    ok = {**FULL, "ask": "و" * 130}
+    for oos in ("التقارير وtemplates/base/base.html", "base.html"):
+        assert request_page.readiness(request_page.validate({**ok, "out_of_scope": oos})) == [request_page.MENU_NOTE]
+    # بلا صفحةٍ لا رابطَ قائمةٍ يُطلب، وبلا ذكرٍ للملفّ لا ملاحظة
+    assert request_page.readiness(request_page.validate({**ok, "page": "", "out_of_scope": "base.html"})) == []
+    assert request_page.readiness(request_page.validate({**ok, "out_of_scope": "templates/base/"})) == []
+    # الواجهة تأخذ اسم الملفّ ونصّ الملاحظة من الإعداد نفسه فلا يتباعد النصّان
+    cfg = request_page.payload()["request"]
+    assert (cfg["menu_file"], cfg["menu_note"]) == ("base.html", request_page.MENU_NOTE)
+
+
 def test_preview_writes_nothing(reqdir):
     out = request_page.preview(FULL)
     assert out["ok"] and out["body"].startswith("العنوان: ") and "النوع: خلل" in out["body"]
