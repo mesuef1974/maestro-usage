@@ -203,8 +203,8 @@ def force_or_wait(t0=None, timeout=WAIT_TIMEOUT_SEC, poll=2.0):
 
 if __name__ == "__main__":
     rc = main()
-    # بعد الدورة وفي المدخل المجدول فقط (لا داخل الخادم نفسه): خادم بكود قديم يُعاد تشغيله
+    # بعد الدورة وفي المدخل المجدول فقط (لا داخل الخادم نفسه): خادم بكود قديم أو معلّق يُعاد تشغيله، وسببه في السجل
     res = server_guard.ensure()
-    if res in ("restarted", "skip"):
+    if res.startswith("restarted") or res == "skip":
         log("server_guard " + res)
     sys.exit(0 if rc == SKIPPED else rc)
