@@ -31,6 +31,10 @@ LEDGER_EVENTS = Path(os.environ.get("MAESTRO_EVENTS") or Path.home() / "delivery
 SCOPE_REQUIRED = ("خلل", "تحسين واجهة")  # نوعان لا يُرسلان بلا نطاق: النموذج يبحث في المستودع كله فيحرق المحاولات
 RECENT_CLOSED_DAYS = 3
 VAGUE = ("حسّن", "حسن", "رتّب", "رتب", "طوّر", "طور", "عدّل", "عدل", "اصلح", "أصلح")
+# ملفّ القائمة كما في MENU_FILE بـ tools/runner.py: المشغّل يشترط فيه رابطَ كلّ صفحةٍ جديدة (menu_gap) ويضيفه إلى النطاق دائمًا،
+# فذِكرُه في «خارج النطاق» يناقض شرطه: W-20261210-003 فشلت جولتين بذلك قبل أن يضيف النموذجُ الرابط (2026-12-10)
+MENU_FILE = "templates/base/base.html"
+MENU_NOTE = "«خارج النطاق» يذكر ملف القائمة base.html، والمشغّل يشترط فيه رابط كل صفحة جديدة: احذفه منه إن كانت الصفحة جديدة"
 SAFE_PATH = re.compile(r"^[\w.\-/]+$")
 
 
@@ -130,6 +134,8 @@ def readiness(f):
     words = re.findall(r"[\w\u0600-\u06FF]+", f["title"] + " " + f["ask"])
     if words and all(w in VAGUE for w in words[:2]) and len(words) <= 4:
         notes.append("فعل مبهم وحده (حسّن، رتّب، طوّر، عدّل)")
+    if f["page"] and MENU_FILE.rsplit("/", 1)[-1] in f["out_of_scope"]:
+        notes.append(MENU_NOTE)
     return notes
 
 
@@ -399,7 +405,8 @@ def payload():
     lib = criteria_lib()
     return dict(request=dict(api="request", sizes=list(SIZES), priorities=list(PRIORITIES), touches=list(TOUCHES), approvals=list(APPROVALS),
                              types=lib["types"], criteria=lib["criteria"], touch_globs={k: list(v) for k, v in TOUCH_GLOBS.items()},
-                             max_files=MAX_FILES, vague=list(VAGUE), upload=_upload_cfg()))
+                             max_files=MAX_FILES, vague=list(VAGUE), upload=_upload_cfg(),
+                             menu_file=MENU_FILE.rsplit("/", 1)[-1], menu_note=MENU_NOTE))
 
 
 def _upload_cfg():

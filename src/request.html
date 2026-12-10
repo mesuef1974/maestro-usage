@@ -226,9 +226,10 @@ function readiness(b){
   if(b.criteria.length+extra<2)n.push("معيار قبول واحد فقط أو لا شيء");
   if((b.type==="خلل"||b.type==="تحسين واجهة")&&!b.page.trim()&&!b.files.length)n.push("حدّد الصفحة أو الملفات لهذا النوع");
   if(words.length&&words.length<=4&&words.slice(0,2).every(function(w){return cfg.vague.indexOf(w)>=0;}))n.push("فعل مبهم وحده (حسّن، رتّب، طوّر، عدّل)");
+  if(b.page.trim()&&b.out_of_scope.indexOf(cfg.menu_file)>=0)n.push(cfg.menu_note);
   return n;
 }
-var TOTAL=5;
+var TOTAL=6;
 function update(){
   var b=body(),n=readiness(b);
   $("rqReadyScore").textContent=(TOTAL-n.length)+" / "+TOTAL;
